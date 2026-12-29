@@ -427,16 +427,22 @@ def plan(
     order = {id(plate): index for index, plate in enumerate(remaining)}
     change = state.labour.plate_change_min
     swap = state.labour.material_change_min
+    # The copies of a job differ only in their place in the input, which is the last
+    # tie-break below. So the rules are evaluated once per job, on its first copy left,
+    # rather than once per plate: the same schedule in a fraction of the time when jobs
+    # have many copies.
+    queues: dict[int, deque[Plate]] = {}
+    for plate in remaining:
+        queues.setdefault(id(plate.job), deque()).append(plate)
 
-    while remaining or any(state.pinned):
+    while queues or any(state.pinned):
+        heads = [queue[0] for queue in queues.values()]
         # Candidates: printers with pinned plates left, printers that can still take a
         # plate, and used printers that cannot and wait for their final plate to be
         # cleared. The printer whose next operator slot comes first is served.
         best: tuple[float, int] | None = None
         for index in range(len(printers)):
-            can_run = bool(state.pinned[index]) or any(
-                index in capable[p.job.name] for p in remaining
-            )
+            can_run = bool(state.pinned[index]) or any(index in capable[p.job.name] for p in heads)
             if not can_run and not state.awaiting_clear(index):
                 continue
             slot = state.slot(index)
@@ -448,7 +454,7 @@ def plan(
         if state.pinned[index]:
             state.place(index, state.pinned[index][0])
             continue
-        if not any(index in capable[p.job.name] for p in remaining):
+        if not any(index in capable[p.job.name] for p in heads):
             state.clear(index)
             continue
 
@@ -464,9 +470,12 @@ def plan(
                 return (-job.priority, due, float(needs), *tail)
             return (-job.priority, round(waiting, 6), float(needs), due, *tail)
 
-        plate = min((p for p in remaining if index in capable[p.job.name]), key=key)
+        plate = min((p for p in heads if index in capable[p.job.name]), key=key)
         state.place(index, plate)
-        remaining.remove(plate)
+        queue = queues[id(plate.job)]
+        queue.popleft()
+        if not queue:
+            del queues[id(plate.job)]
     state.clear_all()
     return state.schedule
 

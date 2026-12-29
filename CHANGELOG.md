@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-29
+
+Plans are unchanged: every schedule is the one 0.6.0 gives.
+
+### Changed
+
+- **The greedy planner is faster when jobs have many copies.** For each placement it scored
+  every remaining plate; copies of one job differ only in the last tie-break (their place in
+  the input), so it now scores each job once, on its first copy left. Measured through Print
+  Farm OS on one desktop PC: a queue of 180 jobs and 1,387 plates on 12 printers is planned in
+  1.1 s instead of 3.8 s, and 45 jobs and 287 plates on 6 printers in 56 ms instead of 169 ms.
+  The 0.6.0 rule is kept in `tests/reference_greedy.py`, and `tests/test_greedy_equivalence.py`
+  compares the two on generated fleets, live starting states and pinned plates.
+
 ## [0.6.0] - 2026-11-25
 
 For Print Farm OS, which calls the planner in-process to re-plan a live fleet. Plans for the
@@ -264,6 +278,7 @@ First release.
 - Not yet used on a real print farm. Example jobs are invented, and print times come from slicer
   or model estimates. See the README section "Known limitations".
 
+[0.6.1]: https://github.com/projectbin07-stack/printfarm-planner/releases/tag/v0.6.1
 [0.6.0]: https://github.com/projectbin07-stack/printfarm-planner/releases/tag/v0.6.0
 [0.5.0]: https://github.com/projectbin07-stack/printfarm-planner/releases/tag/v0.5.0
 [0.4.0]: https://github.com/projectbin07-stack/printfarm-planner/releases/tag/v0.4.0
